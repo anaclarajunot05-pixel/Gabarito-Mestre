@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Desempenho da Turma — Gabarito-Mestre</title>
+  <link rel="stylesheet" href="/css/relatorios.css" />
+</head>
+<body>
+  <div class="relatorio-container">
+    <header class="relatorio-header">
+      <div>
+        <h1>Relatório de Desempenho da Turma</h1>
+        <p id="subtituloProva" class="relatorio-subtitulo">Selecione um gabarito para carregar os resultados</p>
+      </div>
+      <div class="acoes-topo">
+        <a href="/dashboard.html" class="btn-relatorio">Voltar ao Dashboard</a>
+        <button type="button" id="btnImprimir" class="btn-relatorio primario">Imprimir / Salvar PDF</button>
+      </div>
+    </header>
+
+    <section class="filtros-box">
+      <div class="filtro-grupo">
+        <label for="selectGabarito">Gabarito / Avaliação</label>
+        <select id="selectGabarito">
+          <option value="">Carregando gabaritos...</option>
+        </select>
+      </div>
+      <button type="button" id="btnCarregar" class="btn-relatorio primario">Atualizar Relatório</button>
+    </section>
+
+    <section class="resumo-grid">
+      <div class="card-stat">
+        <div class="rotulo">Avaliados</div>
+        <div id="statAvaliados" class="valor">0</div>
+      </div>
+      <div class="card-stat">
+        <div class="rotulo">Média da Turma</div>
+        <div id="statMedia" class="valor">0.00</div>
+      </div>
+      <div class="card-stat">
+        <div class="rotulo">Maior Nota</div>
+        <div id="statMaior" class="valor">0.00</div>
+      </div>
+      <div class="card-stat">
+        <div class="rotulo">Menor Nota</div>
+        <div id="statMenor" class="valor">0.00</div>
+      </div>
+    </section>
+
+    <section id="secTabelaDesempenho" class="tabela-relatorio-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Matrícula</th>
+            <th>Aluno</th>
+            <th>Acertos</th>
+            <th>Nota Final</th>
+            <th>Origem</th>
+            <th>Data da Correção</th>
+          </tr>
+        </thead>
+        <tbody id="corpoDesempenho">
+          <tr><td colspan="6">Nenhum dado carregado.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <script type="module">
+    import { apiRequest } from '/js/api.js';
+    import { obterSessao } from '/js/auth.js';
+    import { carregarDesempenhoTurma } from '/js/relatorios.js';
+
+    const selectGabarito = document.getElementById('selectGabarito');
+    const btnCarregar = document.getElementById('btnCarregar');
+    const btnImprimir = document.getElementById('btnImprimir');
+    const subtituloProva = document.getElementById('subtituloProva');
+    const corpoDesempenho = document.getElementById('corpoDesempenho');
+    const secTabelaDesempenho = document.getElementById('secTabelaDesempenho');
+
+    let usuarioAtual = null;
+
+    function isAluno() {
+      return String(usuarioAtual?.tipo || '').toLowerCase() === 'aluno';
+    }
+
+    function normalizarLista(resp) {
+      if (Array.isArray(resp)) return resp;
+      if (Array.isArray(resp?.dados)) return resp.dados;
+      return [];
+    }
+
+    function preencherResumo(resumo) {
+      document.getElementById('statAvaliados').textContent = resumo?.total_avaliados ?? 0;
+      document.getElementById('statMedia').textContent = Number(resumo?.media_nota ?? 0).toFixed(2);
+      document.getElementById('statMaior').textContent = Number(resumo?.maior_nota ?? 0).toFixed(2);
+      document.getElementById('statMenor').textContent = Number(resumo?.menor_nota ?? 0).toFixed(2);
+    }
+
+    function renderizarResultados(resultados) {
+      if (isAluno()) {
+        secTabelaDesempenho.style.display = 'none';
+        return;
+      }
+
+      secTabelaDesempenho.style.display = 'block';
+
+      if (!Array.isArray(resultados) || resultados.length === 0) {
+        corpoDesempenho.innerHTML = '<tr><td colspan="6">Nenhuma correção registrada para este gabarito.</td></tr>';
+        return;
+      }
+
+      corpoDesempenho.innerHTML = resultados
+        .map(
+          (r) => `
+          <tr>
+            <td>${r.matricula}</td>
+            <td>${r.aluno_nome}</td>
+            <td>${r.acertos} / ${r.questoes_validas}</td>
+            <td><strong>${Number(r.nota_final).toFixed(2)}</strong></td>
+            <td>${r.origem}</td>
+            <td>${r.corrigido_em || '-'}</td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    function preencherSelectGabaritos(lista, idSelecionado = '') {
+      if (!Array.isArray(lista) || lista.length === 0) {
+        selectGabarito.innerHTML = isAluno()
+          ? '<option value="">Nenhuma avaliação corrigida para o seu cadastro</option>'
+          : '<option value="">Nenhum gabarito cadastrado</option>';
+        return;
+      }
+
+      selectGabarito.innerHTML = lista
+        .map((g) => `<option value="${g.id}">${g.titulo} — ${g.turma_nome}</option>`)
+        .join('');
+
+      if (idSelecionado && lista.some((g) => String(g.id) === String(idSelecionado))) {
+        selectGabarito.value = String(idSelecionado);
+      } else {
+        selectGabarito.value = String(lista[0].id);
+      }
+    }
+
+    async function executarConsulta(gabaritoIdInformado = null) {
+      const gabaritoId = gabaritoIdInformado || selectGabarito.value;
+      if (!gabaritoId && isAluno()) {
+        preencherResumo({ total_avaliados: 0, media_nota: 0, maior_nota: 0, menor_nota: 0 });
+        secTabelaDesempenho.style.display = 'none';
+        return;
+      }
+      if (!gabaritoId) return;
+
+      try {
+        const resp = await carregarDesempenhoTurma(gabaritoId);
+        const dados = resp?.dados || resp;
+        const { gabarito, resumo, resultados, gabaritos_disponiveis } = dados;
+
+        if (Array.isArray(gabaritos_disponiveis) && gabaritos_disponiveis.length > 0) {
+          preencherSelectGabaritos(gabaritos_disponiveis, gabarito?.id || gabaritoId);
+        }
+
+        if (!gabarito) {
+          subtituloProva.textContent = 'Nenhuma avaliação disponível para consulta.';
+          preencherResumo(resumo);
+          renderizarResultados([]);
+          return;
+        }
+
+        subtituloProva.textContent = `${gabarito.titulo} — ${gabarito.disciplina_nome} | Turma: ${gabarito.turma_nome} (${gabarito.ano_letivo}) | Nota Máx.: ${Number(gabarito.nota_maxima).toFixed(2)}`;
+        preencherResumo(resumo);
+        renderizarResultados(resultados);
+      } catch (err) {
+        if (!isAluno()) {
+          secTabelaDesempenho.style.display = 'block';
+          corpoDesempenho.innerHTML = `<tr><td colspan="6">${err.message}</td></tr>`;
+        } else {
+          subtituloProva.textContent = err.message;
+        }
+      }
+    }
+
+    async function iniciarRelatorio() {
+      try {
+        const sessaoResp = await obterSessao();
+        usuarioAtual = sessaoResp?.usuario || sessaoResp;
+      } catch {
+        window.location.href = '/login.html';
+        return;
+      }
+
+      if (isAluno()) {
+        secTabelaDesempenho.style.display = 'none';
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const idQuery = params.get('gabarito_id') || '';
+
+      try {
+        if (isAluno()) {
+          const respInicial = await carregarDesempenhoTurma(idQuery || '');
+          const dados = respInicial?.dados || respInicial;
+          const disponiveis = Array.isArray(dados?.gabaritos_disponiveis)
+            ? dados.gabaritos_disponiveis
+            : [];
+
+          preencherSelectGabaritos(disponiveis, dados?.gabarito?.id || idQuery);
+
+          if (!dados?.gabarito) {
+            subtituloProva.textContent =
+              disponiveis.length === 0
+                ? 'Nenhuma avaliação da sua turma foi corrigida para o seu cadastro ainda.'
+                : 'Selecione uma avaliação corrigida.';
+            preencherResumo(dados?.resumo);
+            return;
+          }
+
+          subtituloProva.textContent = `${dados.gabarito.titulo} — ${dados.gabarito.disciplina_nome} | Turma: ${dados.gabarito.turma_nome} (${dados.gabarito.ano_letivo}) | Nota Máx.: ${Number(dados.gabarito.nota_maxima).toFixed(2)}`;
+          preencherResumo(dados.resumo);
+          renderizarResultados(dados.resultados);
+          return;
+        }
+
+        const respGab = await apiRequest('/api/gabaritos');
+        const gabaritos = normalizarLista(respGab);
+        preencherSelectGabaritos(gabaritos, idQuery);
+        if (selectGabarito.value) {
+          await executarConsulta(selectGabarito.value);
+        }
+      } catch (err) {
+        selectGabarito.innerHTML = `<option value="">${err.message}</option>`;
+      }
+    }
+
+    btnCarregar.addEventListener('click', () => executarConsulta(selectGabarito.value));
+    selectGabarito.addEventListener('change', () => executarConsulta(selectGabarito.value));
+    btnImprimir.addEventListener('click', () => window.print());
+
+    iniciarRelatorio();
+  </script>
+</body>
+</html>

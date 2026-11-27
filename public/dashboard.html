@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Gabarito-Mestre</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <strong>Gabarito-Mestre</strong>
+      <span id="badgeTipo" class="badge-role">Carregando...</span>
+    </div>
+    <div class="header-right">
+      <span id="nomeUsuario"></span>
+      <button type="button" id="btnLogout" class="btn">Sair</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div>
+        <div id="tituloMenuCadastros" class="menu-section-title">Cadastros (Modal)</div>
+        <ul class="menu-list">
+          <li data-menu-gestao="turmas"><button type="button" class="menu-btn ativo" data-secao="turmas">Turma <span data-abrir-modal="modalTurma">+</span></button></li>
+          <li data-menu-gestao="disciplinas"><button type="button" class="menu-btn" data-secao="disciplinas">Disciplina <span data-abrir-modal="modalDisciplina">+</span></button></li>
+          <li data-menu-gestao="alunos"><button type="button" class="menu-btn" data-secao="alunos">Aluno <span data-abrir-modal="modalAluno">+</span></button></li>
+          <li data-menu-gestao="gabaritos"><button type="button" class="menu-btn" data-secao="gabaritos">Gabarito <span data-abrir-modal="modalGabarito">+</span></button></li>
+        </ul>
+      </div>
+
+      <div>
+        <div class="menu-section-title">Relatórios (HTML)</div>
+        <ul class="menu-list">
+          <li><a class="menu-link" href="/relatorios/desempenho-turma.html" target="_blank">Desempenho da Turma</a></li>
+          <li><a class="menu-link" href="/relatorios/boletim-aluno.html" target="_blank">Boletim do Aluno</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main>
+      <div id="toast" class="toast" role="status"></div>
+
+      <div class="toolbar">
+        <h2 id="tituloSecao">Turmas</h2>
+        <button type="button" id="btnNovoCadastro" class="btn btn-primary">+ Novo Cadastro</button>
+      </div>
+
+      <div id="filtrosAlunosBar" class="filtros-bar" style="display: none;">
+        <div class="filtro-grupo">
+          <label for="filtroAlunoTurma">Filtrar por Turma</label>
+          <select id="filtroAlunoTurma">
+            <option value="">Todas as turmas</option>
+          </select>
+        </div>
+
+        <div class="filtro-grupo">
+          <label for="filtroAlunoDisciplina">Filtrar por Disciplina</label>
+          <select id="filtroAlunoDisciplina">
+            <option value="">Todas as disciplinas</option>
+          </select>
+        </div>
+
+        <button type="button" id="btnLimparFiltrosAluno" class="btn">Limpar Filtros</button>
+      </div>
+
+      <section class="panel">
+        <table>
+          <thead id="tabelaCabecalho"></thead>
+          <tbody id="tabelaCorpo">
+            <tr><td>Carregando dados...</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL 1: TURMA -->
+  <div id="modalTurma" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="tituloModalTurma">Cadastro de Turma</h3>
+        <button type="button" class="btn-fechar" data-fechar-modal>&times;</button>
+      </div>
+      <form id="formTurma">
+        <input type="hidden" id="turmaId" />
+        <div class="form-field">
+          <label for="turmaNome">Nome da Turma</label>
+          <input type="text" id="turmaNome" required placeholder="Ex.: ADS - 3º Semestre" />
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="turmaAno">Ano Letivo</label>
+            <input type="number" id="turmaAno" required value="2026" min="2000" max="2100" />
+          </div>
+          <div class="form-field">
+            <label for="turmaTurno">Turno</label>
+            <select id="turmaTurno">
+              <option value="manha">Manhã</option>
+              <option value="tarde">Tarde</option>
+              <option value="noite" selected>Noite</option>
+              <option value="integral">Integral</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnExcluirTurma" class="btn btn-danger" style="display: none;">Excluir Turma</button>
+          <div class="modal-footer-acoes">
+            <button type="button" class="btn" data-fechar-modal>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Salvar Turma</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: DISCIPLINA -->
+  <div id="modalDisciplina" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="tituloModalDisciplina">Cadastro de Disciplina</h3>
+        <button type="button" class="btn-fechar" data-fechar-modal>&times;</button>
+      </div>
+      <form id="formDisciplina">
+        <input type="hidden" id="discId" />
+        <div class="form-field">
+          <label for="discNome">Nome da Disciplina</label>
+          <input type="text" id="discNome" required placeholder="Ex.: Estrutura de Dados" />
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="discCodigo">Código</label>
+            <input type="text" id="discCodigo" required placeholder="Ex.: ED201" />
+          </div>
+          <div class="form-field">
+            <label for="discCarga">Carga Horária (h)</label>
+            <input type="number" id="discCarga" min="1" placeholder="Ex.: 60" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnExcluirDisciplina" class="btn btn-danger" style="display: none;">Excluir Disciplina</button>
+          <div class="modal-footer-acoes">
+            <button type="button" class="btn" data-fechar-modal>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Salvar Disciplina</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: ALUNO -->
+  <div id="modalAluno" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="tituloModalAluno">Cadastro de Aluno</h3>
+        <button type="button" class="btn-fechar" data-fechar-modal>&times;</button>
+      </div>
+      <form id="formAluno">
+        <input type="hidden" id="alunoId" />
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="alunoNome">Nome Completo</label>
+            <input type="text" id="alunoNome" required placeholder="Nome do aluno" />
+          </div>
+          <div class="form-field">
+            <label for="alunoMatricula">Matrícula</label>
+            <input type="text" id="alunoMatricula" required placeholder="Ex.: 2026010" />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="alunoEmail">E-mail</label>
+            <input type="email" id="alunoEmail" required placeholder="aluno@escola.local" />
+          </div>
+          <div class="form-field">
+            <label for="alunoTurma">Turma</label>
+            <select id="alunoTurma" required></select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label id="labelAlunoSenha" for="alunoSenha">Senha (padrão 123456 na criação; deixe em branco para manter na edição)</label>
+          <input type="password" id="alunoSenha" placeholder="Opcional (mín. 4 caracteres)" />
+        </div>
+
+        <div id="blocoAcaoRespostasAluno" class="aluno-respostas-bar" style="display: none;">
+          <div>
+            <strong>Cartão-Resposta do Aluno</strong>
+            <p class="texto-auxiliar">Cadastre ou atualize as respostas deste aluno em um gabarito.</p>
+          </div>
+          <button type="button" id="btnAbrirRespostaAluno" class="btn btn-secondary">
+            Cadastrar / Editar Respostas
+          </button>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btnExcluirAluno" class="btn btn-danger" style="display: none;">Excluir Aluno</button>
+          <div class="modal-footer-acoes">
+            <button type="button" class="btn" data-fechar-modal>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Salvar Aluno</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: GABARITO -->
+  <div id="modalGabarito" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="tituloModalGabarito">Cadastro de Gabarito (Múltipla Escolha)</h3>
+        <button type="button" class="btn-fechar" data-fechar-modal>&times;</button>
+      </div>
+      <form id="formGabarito">
+        <input type="hidden" id="gabId" />
+        <div class="form-field">
+          <label for="gabTitulo">Título da Avaliação</label>
+          <input type="text" id="gabTitulo" required placeholder="Ex.: Prova 1 - Banco de Dados" />
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="gabTurma">Turma</label>
+            <select id="gabTurma" required></select>
+          </div>
+          <div class="form-field">
+            <label for="gabDisciplina">Disciplina</label>
+            <select id="gabDisciplina" required></select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="gabQtd">Quantidade de Questões</label>
+            <input type="number" id="gabQtd" min="1" max="100" value="5" required />
+          </div>
+          <div class="form-field">
+            <label for="gabNotaMax">Nota Máxima</label>
+            <input type="number" id="gabNotaMax" step="0.5" min="0.5" value="10" required />
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label>Respostas Corretas (marque "Anulada (*)" para redistribuir o peso automaticamente)</label>
+          <div id="listaQuestoesGabarito" class="questoes-lista"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btnExcluirGabarito" class="btn btn-danger" style="display: none;">Excluir Gabarito</button>
+          <div class="modal-footer-acoes">
+            <button type="button" class="btn" data-fechar-modal>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Salvar Gabarito</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 5: RESPOSTAS DO ALUNO (CORREÇÃO MANUAL) -->
+  <div id="modalRespostaAluno" class="modal-backdrop" aria-hidden="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="tituloModalRespostaAluno">Lançar Respostas do Aluno</h3>
+          <p id="subtituloAlunoResposta" class="texto-auxiliar"></p>
+        </div>
+        <button type="button" class="btn-fechar" data-fechar-modal>&times;</button>
+      </div>
+      <form id="formRespostaAluno" novalidate>
+        <input type="hidden" id="respAlunoId" />
+        <input type="hidden" id="respAlunoMatricula" />
+
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="respDisciplina">Disciplina</label>
+            <select id="respDisciplina" required></select>
+          </div>
+          <div class="form-field">
+            <label for="respGabarito">Gabarito / Avaliação</label>
+            <select id="respGabarito" required></select>
+          </div>
+        </div>
+
+        <div id="infoGabaritoSelecionado" class="info-gabarito-box" style="display: none;"></div>
+
+        <div class="form-field">
+          <label>
+            Respostas do Cartão (digite a letra em caixa alta ou marque <strong>"Em branco"</strong>; questões anuladas <code>*</code> podem ficar em branco)
+          </label>
+          <div id="listaQuestoesAluno" class="questoes-lista questoes-lista-aluno"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btnVoltarAluno" class="btn">Voltar ao Aluno</button>
+          <div class="modal-footer-acoes">
+            <button type="button" class="btn" data-fechar-modal>Cancelar</button>
+            <button type="submit" id="btnSalvarRespostaAluno" class="btn btn-primary">Salvar e Corrigir</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boletim do Aluno — Gabarito-Mestre</title>
+  <link rel="stylesheet" href="/css/relatorios.css" />
+</head>
+<body>
+  <div class="relatorio-container">
+    <header class="relatorio-header">
+      <div>
+        <h1>Boletim Individual do Aluno</h1>
+        <p id="subtituloAluno" class="relatorio-subtitulo">Selecione um aluno para consultar o histórico de correções</p>
+      </div>
+      <div class="acoes-topo">
+        <a href="/dashboard.html" class="btn-relatorio">Voltar ao Dashboard</a>
+        <button type="button" id="btnImprimir" class="btn-relatorio primario">Imprimir / Salvar PDF</button>
+      </div>
+    </header>
+
+    <section class="filtros-box">
+      <div class="filtro-grupo">
+        <label for="selectAluno">Aluno</label>
+        <select id="selectAluno">
+          <option value="">Carregando alunos...</option>
+        </select>
+      </div>
+      <button type="button" id="btnCarregar" class="btn-relatorio primario">Atualizar Boletim</button>
+    </section>
+
+    <section class="resumo-grid">
+      <div class="card-stat">
+        <div class="rotulo">Provas Corrigidas</div>
+        <div id="statTotalProvas" class="valor">0</div>
+      </div>
+      <div class="card-stat">
+        <div class="rotulo">Média Geral</div>
+        <div id="statMediaGeral" class="valor">0.00</div>
+      </div>
+    </section>
+
+    <section class="tabela-relatorio-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Avaliação</th>
+            <th>Disciplina</th>
+            <th>Acertos</th>
+            <th>Nota Obtida</th>
+            <th>Nota Máxima</th>
+            <th>Origem</th>
+            <th>Data</th>
+          </tr>
+        </thead>
+        <tbody id="corpoBoletim">
+          <tr><td colspan="7">Nenhum dado carregado.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <script type="module">
+    import { apiRequest } from '/js/api.js';
+    import { carregarBoletimAluno } from '/js/relatorios.js';
+
+    const selectAluno = document.getElementById('selectAluno');
+    const btnCarregar = document.getElementById('btnCarregar');
+    const btnImprimir = document.getElementById('btnImprimir');
+    const subtituloAluno = document.getElementById('subtituloAluno');
+    const corpoBoletim = document.getElementById('corpoBoletim');
+
+    function renderizarProvas(provas) {
+      document.getElementById('statTotalProvas').textContent = provas.length;
+
+      if (!Array.isArray(provas) || provas.length === 0) {
+        document.getElementById('statMediaGeral').textContent = '0.00';
+        corpoBoletim.innerHTML = '<tr><td colspan="7">Nenhuma prova corrigida para este aluno.</td></tr>';
+        return;
+      }
+
+      const soma = provas.reduce((acc, p) => acc + Number(p.nota_final || 0), 0);
+      document.getElementById('statMediaGeral').textContent = (soma / provas.length).toFixed(2);
+
+      corpoBoletim.innerHTML = provas
+        .map(
+          (p) => `
+          <tr>
+            <td>${p.prova_titulo}</td>
+            <td>${p.disciplina_nome}</td>
+            <td>${p.acertos} / ${p.questoes_validas}</td>
+            <td><strong>${Number(p.nota_final).toFixed(2)}</strong></td>
+            <td>${Number(p.nota_maxima).toFixed(2)}</td>
+            <td>${p.origem}</td>
+            <td>${p.corrigido_em || '-'}</td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    async function executarConsulta() {
+      const alunoId = selectAluno.value;
+      if (!alunoId) return;
+
+      try {
+        const dados = await carregarBoletimAluno(alunoId);
+        const { aluno, provas } = dados;
+
+        subtituloAluno.textContent = `${aluno.aluno_nome} — Matrícula: ${aluno.matricula} | Turma: ${aluno.turma_nome} (${aluno.ano_letivo})`;
+        renderizarProvas(provas);
+      } catch (err) {
+        corpoBoletim.innerHTML = `<tr><td colspan="7">${err.message}</td></tr>`;
+      }
+    }
+
+    async function popularAlunos() {
+      try {
+        const alunos = await apiRequest('/api/alunos');
+        if (!alunos.length) {
+          selectAluno.innerHTML = '<option value="">Nenhum aluno cadastrado</option>';
+          return;
+        }
+
+        selectAluno.innerHTML = alunos
+          .map((a) => `<option value="${a.id}">${a.matricula} — ${a.nome} (${a.turma_nome})</option>`)
+          .join('');
+
+        const params = new URLSearchParams(window.location.search);
+        const idQuery = params.get('aluno_id');
+        if (idQuery && alunos.some((a) => String(a.id) === String(idQuery))) {
+          selectAluno.value = idQuery;
+        }
+
+        await executarConsulta();
+      } catch (err) {
+        selectAluno.innerHTML = `<option value="">${err.message}</option>`;
+      }
+    }
+
+    btnCarregar.addEventListener('click', executarConsulta);
+    selectAluno.addEventListener('change', executarConsulta);
+    btnImprimir.addEventListener('click', () => window.print());
+
+    popularAlunos();
+  </script>
+</body>
+</html>

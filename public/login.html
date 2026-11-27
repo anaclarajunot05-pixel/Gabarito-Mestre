@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — Gabarito-Mestre</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --border: #334155;
+      --danger-bg: rgba(239, 68, 68, 0.15);
+      --danger-text: #fca5a5;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2rem;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand {
+      margin-bottom: 1.5rem;
+    }
+
+    .brand h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 0.35rem;
+    }
+
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.875rem;
+      margin-bottom: 0.4rem;
+      color: #e2e8f0;
+    }
+
+    input {
+      width: 100%;
+      padding: 0.7rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    input:focus {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 0.75rem;
+      border: none;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 0.5rem;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .alerta {
+      display: none;
+      padding: 0.7rem 0.85rem;
+      border-radius: 8px;
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+    }
+
+    .atalhos-dev {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .atalhos-botoes {
+      display: flex;
+      gap: 0.4rem;
+      margin-top: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-chip {
+      padding: 0.3rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .btn-chip:hover {
+      border-color: var(--primary);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <main class="login-card">
+    <div class="brand">
+      <h1>Gabarito-Mestre</h1>
+      <p>Acesso unificado para Administrador, Professor e Aluno</p>
+    </div>
+
+    <div id="alertaErro" class="alerta" role="alert"></div>
+
+    <form id="formLogin">
+      <div class="form-group">
+        <label for="email">E-mail</label>
+        <input type="email" id="email" name="email" placeholder="seu.email@exemplo.com" required autocomplete="username" />
+      </div>
+
+      <div class="form-group">
+        <label for="senha">Senha</label>
+        <input type="password" id="senha" name="senha" placeholder="••••••••" required autocomplete="current-password" />
+      </div>
+
+      <button type="submit" id="btnEntrar" class="btn-primary">Entrar</button>
+    </form>
+
+    <div class="atalhos-dev">
+      <span>Preencher credenciais de exemplo:</span>
+      <div class="atalhos-botoes">
+        <button type="button" class="btn-chip" data-email="admin@gabaritomestre.local">Admin</button>
+        <button type="button" class="btn-chip" data-email="professor@gabaritomestre.local">Professor</button>
+        <button type="button" class="btn-chip" data-email="aluno@gabaritomestre.local">Aluno</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const formLogin = document.getElementById('formLogin');
+    const alertaErro = document.getElementById('alertaErro');
+    const btnEntrar = document.getElementById('btnEntrar');
+
+    function mostrarErro(mensagem) {
+      alertaErro.textContent = mensagem;
+      alertaErro.style.display = 'block';
+    }
+
+    function esconderErro() {
+      alertaErro.style.display = 'none';
+      alertaErro.textContent = '';
+    }
+
+    // Se já houver sessão ativa, leva direto ao dashboard
+    (async function verificarSessao() {
+      try {
+        const resp = await fetch('/api/auth/sessao');
+        if (resp.ok) {
+          window.location.href = '/dashboard.html';
+        }
+      } catch {
+        // Ignora erro de rede inicial
+      }
+    })();
+
+    formLogin.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      esconderErro();
+
+      const email = document.getElementById('email').value.trim();
+      const senha = document.getElementById('senha').value;
+
+      btnEntrar.disabled = true;
+      btnEntrar.textContent = 'Entrando...';
+
+      try {
+        const resp = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, senha }),
+        });
+
+        const data = await resp.json();
+
+        if (!resp.ok || !data.sucesso) {
+          mostrarErro(data.mensagem || 'Não foi possível realizar o login.');
+          return;
+        }
+
+        window.location.href = '/dashboard.html';
+      } catch {
+        mostrarErro('Erro de comunicação com o servidor.');
+      } finally {
+        btnEntrar.disabled = false;
+        btnEntrar.textContent = 'Entrar';
+      }
+    });
+
+    document.querySelectorAll('.btn-chip').forEach((botao) => {
+      botao.addEventListener('click', () => {
+        document.getElementById('email').value = botao.dataset.email;
+        document.getElementById('senha').value = '123456';
+        esconderErro();
+      });
+    });
+  </script>
+</body>
+</html>
