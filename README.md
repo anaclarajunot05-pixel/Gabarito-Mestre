@@ -209,15 +209,186 @@ c) Consolidação de Estilos CSS:
      regras.
 
 
-9. COMO EXECUTAR E TESTAR
+9. PERFIS DE ACESSO E REGRAS DE SEGURANÇA (RBAC)
 --------------------------------------------------------------------------------
-1. Instale as dependências:
-   npm install
+O sistema opera com três perfis distintos armazenados na tabela `usuarios`:
 
-2. Inicie o servidor:
-   npm start
-   (ou o script configurado no package.json, padrão em http://localhost:3000)
+A) ADMINISTRADOR (`admin`) e PROFESSOR (`professor`)
+   - Acesso completo à gestão de Turmas, Disciplinas, Alunos, Gabaritos e Correções.
+   - Podem cadastrar respostas manualmente ou processar cartões-resposta por imagem.
+   - Visualizam relatórios completos de desempenho da turma (resumo estatístico e
+     notas individuais de todos os alunos) e boletins de qualquer aluno.
 
-3. Acesse http://localhost:3000/login.html, faça login com uma conta
-   `admin` ou `professor` e recarregue o dashboard com `Ctrl + F5` para
-   garantir que o navegador não utilize versões em cache de HTML, CSS ou JS.
+B) ALUNO (`aluno`)
+   - Menus administrativos (Turmas, Disciplinas e Gabaritos) ficam ocultos.
+   - Na seção de Alunos, visualiza exclusivamente o próprio cadastro e possui
+     permissão apenas para alterar a própria senha (`PUT /api/alunos/:id`).
+   - Bloqueado contra criação, edição de dados cadastrais/turma ou exclusão de
+     qualquer registro de aluno.
+   - No Relatório de Desempenho da Turma:
+     * Visualiza apenas avaliações pertencentes à sua própria turma e que já
+       tenham sido corrigidas para o seu cadastro.
+     * Acessa somente os indicadores consolidados da turma (Total de Avaliados,
+       Média da Turma, Maior Nota e Menor Nota), sem exposição de notas ou
+       identificação individual de outros colegas.
+   - No Boletim do Aluno:
+     * Visualiza exclusivamente as próprias provas corrigidas e sua média geral,
+       com bloqueio (HTTP 403) para consultas a outros `aluno_id`.
+
+
+10. DETALHAMENTO DE TODAS AS FUNÇÕES POR CAMADA E MÓDULO
+--------------------------------------------------------------------------------
+
+10.1. CONTROLLERS (`src/controllers/`)
+--------------------------------------------------------------------------------
+[authController.js]
+- login(req, res, next): Valida e-mail e senha com `bcrypt.compareSync`, verifica
+  se o usuário está ativo (`ativo = 1`) e grava `req.session.usuario`.
+- logout(req, res, next): Encerra a sessão no servidor (`req.session.destroy`)
+  e limpa o cookie de sessão no navegador.
+- sessaoAtual(req, res): Retorna os dados do usuário autenticado na sessão ativa.
+
+[turmaController.js]
+- listar(req, res, next): Lista todas as turmas ordenadas por ano letivo e nome.
+- buscarPorId(req, res, next): Consulta os detalhes de uma turma pelo `id`.
+- criar(req, res, next): Valida nome, ano letivo (2000–2100) e turno (`manha`,
+  `tarde`, `noite`, `integral`) e insere uma nova turma.
+- atualizar(req, res, next): Atualiza os dados cadastrais de uma turma existente.
+- remover(req, res, next): Exclui uma turma, tratando restrições de chave
+  estrangeira (`SQLITE_CONSTRAINT`) caso existam alunos ou gabaritos vinculados.
+
+[disciplinaController.js]
+- listar(req, res, next): Lista todas as disciplinas cadastradas em ordem alfabética.
+- buscarPorId(req, res, next): Busca uma disciplina específica pelo `id`.
+- criar(req, res, next): Valida nome, código único (normalizado em maiúsculas)
+  e carga horária positiva, cadastrando a disciplina.
+- atualizar(req, res, next): Atualiza nome, código e carga horária da disciplina.
+- remover(req, res, next): Remove a disciplina se não houver gabaritos vinculados.
+
+[alunoController.js]
+- listar(req, res, next): Se o perfil for `aluno`, retorna apenas o registro
+  vinculado ao `usuario_id` da sessão. Para `admin`/`professor`, lista todos os
+  alunos com filtro opcional por `turma_id`.
+- buscarPorId(req, res, next): Retorna dados de um aluno específico; bloqueia
+  com HTTP 403 se um `aluno` tentar consultar outro estudante.
+- criar(req, res, next): Bloqueado para `aluno`. Cria transacionalmente o
+  registro em `usuarios` (senha com hash bcrypt) e em `alunos` (matrícula e turma).
+- atualizar(req, res, next):
+  * Quando executado por `aluno`: valida se o `id` pertence ao usuário logado e
+    atualiza exclusivamente o `senha_hash` (mínimo de 4 caracteres).
+  * Quando executado por `admin`/`professor`: atualiza nome, e-mail, matrícula,
+    turma e, opcionalmente, redefine a senha do aluno.
+- remover(req, res, next): Bloqueado para `aluno`. Exclui o usuário correspondente
+  em `usuarios`, removendo o aluno em cascata (`ON DELETE CASCADE`).
+
+[gabaritoController.js]
+- listar(req, res, next): Lista todos os gabaritos com nome da turma, disciplina,
+  total de questões, nota máxima e contagem de questões anuladas.
+- buscarPorId(req, res, next): Retorna o cabeçalho do gabarito e todas as suas
+  questões ordenadas (`numero_questao`, `resposta_correta`, `anulada`,
+  `peso_base`, `peso_efetivo`).
+- normalizarQuestoesGabarito(questoes, notaMaxima): Calcula `peso_base` e
+  `peso_efetivo`, marcando questões anuladas (`*`) com peso efetivo zero.
+- criar(req, res, next): Insere transacionalmente o gabarito e suas questões.
+- atualizarQuestoes(req, res, next): Atualiza metadados e questões do gabarito,
+  redistribui os pesos e recalcula automaticamente todas as correções já
+  registradas para aquele gabarito (`correcoes` e `correcao_respostas`).
+- remover(req, res, next): Exclui um gabarito pelo `id`.
+
+[correcaoController.js]
+- listar(req, res, next): Lista correções realizadas (sem trafegar o BLOB da
+  imagem). Quando o perfil é `aluno`, força o filtro pelo próprio `aluno_id`.
+- buscarPorId(req, res, next): Retorna o resumo da correção e o gabarito item a
+  item (`correcao_respostas`). Valida propriedade quando o usuário é `aluno`.
+- obterImagem(req, res, next): Faz streaming binário (`image/jpeg`, `png` ou
+  `webp`) do cartão-resposta armazenado no banco (`imagem_cartao`), com controle
+  de posse para o perfil `aluno`.
+- corrigirManual(req, res, next): Aciona `correcaoService.salvarCorrecaoManual`
+  para registrar ou atualizar a correção digitada de um aluno.
+- processarImagem(req, res, next): Recebe o arquivo via Multer, aciona
+  `omrService.lerCartaoDeImagem` e devolve pré-visualização em Base64 e respostas
+  detectadas para revisão.
+- confirmarImagem(req, res, next): Aciona `correcaoService.salvarCorrecaoPorImagem`
+  para gravar a correção revisada e o buffer da imagem no SQLite.
+
+[relatorioController.js]
+- desempenhoTurma(req, res, next):
+  * Para `aluno`: filtra `gabaritos_disponiveis` apenas para avaliações da sua
+    turma (`g.turma_id = alunoLogado.turma_id`) já corrigidas para ele, bloqueia
+    acesso a outras turmas/provas e retorna somente `resumo` (média, maior e
+    menor nota), mantendo `resultados` vazio.
+  * Para `admin`/`professor`: retorna estatísticas consolidadas e a lista
+    individual de todos os alunos avaliados no gabarito selecionado.
+- boletimAluno(req, res, next):
+  * Para `aluno`: restringe a consulta ao próprio cadastro, permitindo filtrar
+    pelas provas já realizadas e corrigidas de suas disciplinas e calculando a
+    média geral.
+  * Para `admin`/`professor`: permite gerar o boletim de qualquer aluno pelo
+    parâmetro `aluno_id`.
+
+10.2. SERVICES (`src/services/`)
+--------------------------------------------------------------------------------
+[gabaritoService.js]
+- normalizarAlternativasValidas(alternativasValidas): Valida e padroniza o
+  conjunto de alternativas permitidas (mínimo 2, padrão `A,B,C,D,E`).
+- calcularPesosComRedistribuicao(questoesEntrada, notaMaxima, alternativasPermitidas):
+  Calcula o `peso_base` de cada questão e redistribui proporcionalmente os pontos
+  das questões anuladas (`*`) entre as questões ativas (`peso_efetivo`),
+  mantendo a soma igual à `nota_maxima`. Impede a anulação de 100% da prova.
+- criarGabaritoComRedistribuicao(payload, professorId): Valida turma e disciplina
+  e persiste gabarito e questões com pesos redistribuídos em transação.
+- atualizarQuestoesERedistribuir(gabaritoId, payload): Atualiza as questões de
+  um gabarito existente aplicando a nova redistribuição de pesos.
+
+[correcaoService.js]
+- avaliarRespostasContraGabarito(gabarito, questoesGabarito, respostasEntrada, opcoes):
+  Compara cada questão marcada pelo aluno (`resposta_marcada`, `'BRANCO'` ou
+  `'DUPLA'`) contra o gabarito oficial, aplica `peso_efetivo` nos acertos,
+  atribui `0` em questões anuladas ou em branco e calcula `nota_final`.
+- resolverAlunoId(payload): Identifica o aluno por `aluno_id` ou `matricula`.
+- validarGabaritoEAluno(gabaritoId, alunoId): Verifica existência do gabarito e
+  do aluno e garante que o aluno pertence à `turma_id` do gabarito.
+- persistirCorrecao(params): Insere ou atualiza (upsert) o registro em `correcoes`
+  (incluindo BLOB, MIME e tamanho quando origem = `IMAGEM`) e grava os itens em
+  `correcao_respostas` dentro de uma transação SQLite.
+- salvarCorrecaoManual(payload): Orquestra a validação estrita de todas as
+  questões e salva a correção com origem `MANUAL`.
+- salvarCorrecaoPorImagem(body, file): Faz o parse das respostas revisadas e
+  salva a correção com origem `IMAGEM` e o arquivo binário anexado.
+
+[omrService.js]
+- lerCartaoDeImagem(buffer, mimeType, gabaritoId): Valida integridade do buffer,
+  tamanho máximo (5 MB) e tipo MIME (`image/jpeg`, `image/png`, `image/webp`),
+  carrega a estrutura de questões do gabarito e devolve o mapa inicial para
+  conferência na interface.
+
+10.3. MIDDLEWARES E CONFIGURAÇÕES (`src/middlewares/` e `src/config/`)
+--------------------------------------------------------------------------------
+- authMiddleware.js: Verifica `req.session && req.session.usuario`. Caso ausente,
+  responde HTTP 401 (`Não autenticado`).
+- rbacMiddleware.js: Factory `rbacMiddleware(perfisPermitidos)` que verifica se
+  `req.session.usuario.tipo` está autorizado para a rota; caso contrário,
+  retorna HTTP 403 (`Acesso negado`).
+- db.js: Inicializa o SQLite com `PRAGMA foreign_keys = ON` e cria as tabelas
+  `usuarios`, `turmas`, `disciplinas`, `alunos`, `gabaritos`, `gabarito_questoes`,
+  `correcoes` e `correcao_respostas`.
+- upload.js: Configura armazenamento em memória (`multer.memoryStorage()`) com
+  limite de 5 MB e filtro de extensões de imagem permitidas.
+
+4.4. FRONT-END (`public/js/` e `public/relatorios/`)
+--------------------------------------------------------------------------------
+- api.js (`apiRequest`): Wrapper sobre `fetch` que envia cookies de sessão
+  (`credentials: 'include'`), serializa JSON/FormData e padroniza erros HTTP.
+- auth.js (`obterSessao`, `realizarLogin`, `realizarLogout`): Gerencia o estado
+  de autenticação do usuário e redirecionamentos entre `login.html` e `dashboard.html`.
+- dashboard.js: Controla a navegação por abas, renderiza tabelas de Turmas,
+  Disciplinas, Alunos, Gabaritos e Correções, adapta a interface conforme o
+  perfil (`admin`, `professor` ou `aluno`), gerencia o modal de lançamento/edição
+  de respostas do aluno e a alteração de senha do próprio aluno.
+- relatorios.js (`carregarDesempenhoTurma`, `carregarBoletimAluno`): Encapsula
+  as chamadas aos endpoints de relatórios com parâmetros de filtro.
+- desempenho-turma.html: Exibe cards estatísticos (Avaliados, Média, Maior e
+  Menor Nota) e tabela detalhada (oculta para o perfil `aluno`), filtrando o
+  seletor de provas conforme as permissões do usuário logado.
+- boletim-aluno.html: Exibe identificação do aluno, filtro por avaliações já
+  realizadas/corrigidas, histórico de notas por disciplina e impressão em PDF.
