@@ -180,3 +180,44 @@ Endpoints JSON (/api):
 - Relatórios e Impressão: abrir /relatorios/desempenho-turma.html e
   /relatorios/boletim-aluno.html, alternar filtros e testar a visualização de
   impressão (Imprimir / Salvar PDF).
+  
+
+8. ÚLTIMAS MODIFICAÇÕES REALIZADAS
+--------------------------------------------------------------------------------
+a) Rotas e Permissões (RBAC):
+   - Habilitado `rbacMiddleware(['admin', 'professor'])` nas rotas `DELETE /:id`
+     de `turmaRoutes.js`, `disciplinaRoutes.js` e `alunoRoutes.js` para permitir
+     exclusão por administradores e professores.
+   - Adicionadas rotas `GET /:id` em `turmaRoutes.js`, `disciplinaRoutes.js` e
+     `alunoRoutes.js` (certifique-se de manter `buscarPorId` implementado e
+     exportado nos respectivos controllers).
+   - Adicionado suporte a `PUT /:id` em `gabaritoRoutes.js` (mantendo também
+     `PUT /:id/questoes`) para alinhar com a atualização via modal de edição.
+
+b) Edição e Exclusão via Modal no Front-end:
+   - Removido o `<script>` inline antigo de `public/dashboard.html` e conectado
+     o módulo `/js/dashboard.js` (`<script type="module" src="/js/dashboard.js"></script>`).
+   - Nomes/títulos nas tabelas de Turmas, Disciplinas, Alunos e Gabaritos são
+     renderizados como botões clicáveis (`.link-editar`) para usuários com
+     perfil `admin` ou `professor`, abrindo o respectivo modal preenchido para
+     edição (`PUT`) ou exclusão (`DELETE` com confirmação).
+
+c) Consolidação de Estilos CSS:
+   - Todo o CSS do dashboard (incluindo `.link-editar`, `.btn-danger`,
+     `.modal-footer` e `.modal-footer-acoes`) foi centralizado em
+     `public/css/styless.css`, removendo `<style>` embutido e duplicações de
+     regras.
+
+
+9. COMO EXECUTAR E TESTAR
+--------------------------------------------------------------------------------
+1. Instale as dependências:
+   npm install
+
+2. Inicie o servidor:
+   npm start
+   (ou o script configurado no package.json, padrão em http://localhost:3000)
+
+3. Acesse http://localhost:3000/login.html, faça login com uma conta
+   `admin` ou `professor` e recarregue o dashboard com `Ctrl + F5` para
+   garantir que o navegador não utilize versões em cache de HTML, CSS ou JS.
